@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Tracker & Share Tool</title>
+    <meta name="description" content="A premium, interactive web application to track, filter, and share Google Cloud BigQuery release notes directly on X (Twitter).">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <!-- Background Elements for Glassmorphism -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+    
+    <div class="app-container">
+        <!-- Sidebar Controls -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon">
+                    <i data-lucide="database" class="icon-bq"></i>
+                </div>
+                <div class="brand-text">
+                    <h1>BigQuery</h1>
+                    <span class="subtitle">Release Notes Tracker</span>
+                </div>
+            </div>
+            
+            <div class="stats-panel">
+                <div class="stat-item">
+                    <span class="stat-label">Total Updates</span>
+                    <span class="stat-value" id="total-updates-count">-</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Last Checked</span>
+                    <span class="stat-value" id="last-updated-time">-</span>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label for="search-input" class="group-label">Search Updates</label>
+                <div class="search-wrapper">
+                    <i data-lucide="search" class="search-icon"></i>
+                    <input type="text" id="search-input" placeholder="Search keywords..." autocomplete="off">
+                    <button id="clear-search-btn" class="clear-btn" aria-label="Clear search">
+                        <i data-lucide="x"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <span class="group-label">Filter by Type</span>
+                <div class="filter-badges" id="type-filters">
+                    <!-- Dynamic checkable badges will be inserted here -->
+                </div>
+            </div>
+            
+            <div class="sidebar-footer">
+                <button id="refresh-btn" class="btn btn-primary btn-refresh">
+                    <i data-lucide="rotate-cw" id="refresh-icon" class="refresh-spinner"></i>
+                    <span>Refresh Feed</span>
+                </button>
+            </div>
+        </aside>
+        
+        <!-- Main Feed Panel -->
+        <main class="feed-panel">
+            <div class="feed-header">
+                <h2>Release Notes Feed</h2>
+                <div class="feed-meta">
+                    <span id="filter-status-text">Showing all updates</span>
+                </div>
+            </div>
+            
+            <!-- Loading State -->
+            <div id="feed-loading" class="state-container">
+                <div class="pulse-spinner"></div>
+                <p>Fetching the latest BigQuery release notes...</p>
+            </div>
+            
+            <!-- Error State -->
+            <div id="feed-error" class="state-container error-state hidden">
+                <div class="error-icon">
+                    <i data-lucide="alert-triangle"></i>
+                </div>
+                <h3>Failed to Load Feed</h3>
+                <p id="error-message">Something went wrong while fetching the release notes. Please try again.</p>
+                <button id="retry-btn" class="btn btn-secondary">
+                    <i data-lucide="refresh-cw"></i> Retry
+                </button>
+            </div>
+            
+            <!-- Empty State -->
+            <div id="feed-empty" class="state-container hidden">
+                <div class="empty-icon">
+                    <i data-lucide="search-code"></i>
+                </div>
+                <h3>No Updates Found</h3>
+                <p>Try modifying your search query or filters to find what you're looking for.</p>
+                <button id="reset-filters-btn" class="btn btn-secondary">Reset Filters</button>
+            </div>
+            
+            <!-- Release Notes List -->
+            <div id="release-notes-container" class="timeline-container">
+                <!-- Dynamic cards populated by main.js -->
+            </div>
+        </main>
+    </div>
+    
+    <!-- Custom Tweet Composers Modal -->
+    <div id="tweet-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <i data-lucide="twitter" class="icon-x"></i>
+                    <h3>Compose Tweet</h3>
+                </div>
+                <button id="close-modal-btn" class="modal-close-btn" aria-label="Close modal">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            
+            <div class="modal-body">
+                <div class="modal-meta-info">
+                    <span id="modal-date-badge" class="meta-badge">June 15, 2026</span>
+                    <span id="modal-type-badge" class="type-badge badge-feature">Feature</span>
+                </div>
+                
+                <div class="textarea-wrapper">
+                    <label for="tweet-textarea" class="sr-only">Tweet Content</label>
+                    <textarea id="tweet-textarea" rows="6" placeholder="What's happening?"></textarea>
+                </div>
+                
+                <div class="modal-helper-text">
+                    <span>URLs count as 23 characters.</span>
+                </div>
+            </div>
+            
+            <div class="modal-footer">
+                <div class="char-counter-container">
+                    <svg class="progress-ring" width="36" height="36">
+                        <circle class="progress-ring__circle-bg" stroke="#1f2937" stroke-width="4" fill="transparent" r="14" cx="18" cy="18"/>
+                        <circle class="progress-ring__circle" id="char-progress" stroke="#3b82f6" stroke-width="4" fill="transparent" r="14" cx="18" cy="18"/>
+                    </svg>
+                    <span id="char-counter" class="char-counter-text">280</span>
+                </div>
+                <div class="modal-actions">
+                    <button id="cancel-tweet-btn" class="btn btn-secondary">Cancel</button>
+                    <button id="post-tweet-btn" class="btn btn-x-post">
+                        <i data-lucide="send"></i>
+                        <span>Post to X</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Custom JavaScript -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
